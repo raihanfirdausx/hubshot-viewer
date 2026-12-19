@@ -10,7 +10,7 @@ const OBJECT_LABELS: Record<string, string> = { contacts: 'Contacts', companies:
 const PROPERTY_OBJECTS = ['contacts', 'companies', 'deals'] as const;
 const CORE_PROPERTIES: Record<string, string[]> = { contacts: ['firstname', 'lastname'], companies: ['name'], deals: ['dealname'] };
 const TECHNICAL_PROPERTIES = ['id', 'record_name', 'snapshot_date', 'is_deleted', 'hs_lastmodifieddate'];
-type HubShotConfig = { format_version: number; history_months?: number; portal_id?: string; objects: Record<string, { enabled?: boolean; properties?: string[]; [key: string]: unknown }> };
+type HubShotConfig = { format_version: number; history_months?: number; portal_id?: string; schedule?: { time?: string; timezone?: string }; objects: Record<string, { enabled?: boolean; properties?: string[]; [key: string]: unknown }> };
 type PropertyOption = { name: string; label?: string; type?: string; field_type?: string; options?: { value: string; label: string }[] };
 type PropertyCatalog = Record<string, PropertyOption[]>;
 type LookupCatalogFile = { properties?: PropertyCatalog };
@@ -35,6 +35,8 @@ export default function App() {
   const [draftProperties, setDraftProperties] = useState<Record<string, string[]>>({});
   const [draftEnabled, setDraftEnabled] = useState<Record<string, boolean>>({});
   const [writeToken, setWriteToken] = useState('');
+  const [scheduleTime, setScheduleTime] = useState('02:00');
+  const [scheduleTimezone, setScheduleTimezone] = useState('GMT+7');
   const propertyTriggerRef = useRef<HTMLButtonElement>(null);
   const propertyDialogRef = useRef<HTMLElement>(null);
   const [objectType, setObjectType] = useState('deals');
@@ -80,6 +82,8 @@ export default function App() {
     if (!repoConfig) { setMessage('Could not load hubshot.config.yml. Check that your repository contains the HubShot configuration file.'); return; }
     setDraftProperties(Object.fromEntries(PROPERTY_OBJECTS.map(name => [name, [...(repoConfig.objects[name]?.properties ?? [])]])));
     setDraftEnabled(Object.fromEntries(PROPERTY_OBJECTS.map(name => [name, repoConfig.objects[name]?.enabled ?? false])));
+    setScheduleTime(repoConfig.schedule?.time ?? '02:00');
+    setScheduleTimezone(repoConfig.schedule?.timezone ?? 'GMT+7');
     setActivePropertyObject(objectType);
     setPropertySearch('');
     setPropertySettingsOpen(true);
@@ -104,7 +108,7 @@ export default function App() {
       if (properties.length > 20) throw new Error(`${OBJECT_LABELS[name]} has more than 20 selected properties.`);
       objects[name] = { ...objects[name], enabled: !!draftEnabled[name], properties };
     }
-    return { ...repoConfig, format_version: 1, history_months: 13, objects };
+    return { ...repoConfig, format_version: 1, history_months: 13, schedule: { time: scheduleTime, timezone: scheduleTimezone }, objects };
   }
 
   async function persistPropertySettings() {
@@ -115,7 +119,7 @@ export default function App() {
       await saveRepoConfig(repo, writeToken, stringify(updated));
       setRepoConfig(updated); setWriteToken(''); setPropertySettingsOpen(false);
       propertyTriggerRef.current?.focus();
-      setMessage('Settings saved. A GitHub Actions run should start from the config change. New properties get a fresh checkpoint.');
+      setMessage('Settings saved. Daily schedule updated; GitHub Actions checks the selected time every 5 minutes. New properties get a fresh checkpoint.');
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not save settings.'); }
     finally { setBusy(false); }
   }
@@ -267,7 +271,7 @@ export default function App() {
           </div>
         </section>
       </div>
-      <div className="property-access"><label htmlFor="settings-write-token">Optional: save directly to GitHub</label><input id="settings-write-token" type="password" value={writeToken} onChange={event => setWriteToken(event.target.value)} placeholder="Fine-grained GitHub token with Contents: write" autoComplete="off"/><p>Use a second token limited to this repository. Contents: write can edit repository files. It is used only to save this config and cleared after a successful save or when you disconnect. Keep the viewer’s read-only token unchanged.</p></div>
+      <div className="property-access"><label>Daily snapshot schedule</label><div style={{display:'flex',gap:10,marginBottom:12}}><label htmlFor="schedule-time" style={{flex:1}}>Capture time (5-minute increments)<input id="schedule-time" type="time" step={300} value={scheduleTime} onChange={event => setScheduleTime(event.target.value)}/></label><label htmlFor="schedule-timezone" style={{flex:1}}>Timezone (fixed GMT offset)<select id="schedule-timezone" value={scheduleTimezone} onChange={event => setScheduleTimezone(event.target.value)}><option>GMT-12</option><option>GMT-11</option><option>GMT-10</option><option>GMT-9</option><option>GMT-8</option><option>GMT-7</option><option>GMT-6</option><option>GMT-5</option><option>GMT-4</option><option>GMT-3:30</option><option>GMT-3</option><option>GMT-2</option><option>GMT-1</option><option>GMT+0</option><option>GMT+1</option><option>GMT+2</option><option>GMT+3</option><option>GMT+3:30</option><option>GMT+4</option><option>GMT+4:30</option><option>GMT+5</option><option>GMT+5:30</option><option>GMT+5:45</option><option>GMT+6</option><option>GMT+6:30</option><option>GMT+7</option><option>GMT+8</option><option>GMT+8:45</option><option>GMT+9</option><option>GMT+9:30</option><option>GMT+10</option><option>GMT+10:30</option><option>GMT+11</option><option>GMT+12</option><option>GMT+12:45</option><option>GMT+13</option><option>GMT+14</option></select></label></div><label htmlFor="settings-write-token">Optional: save directly to GitHub</label><input id="settings-write-token" type="password" value={writeToken} onChange={event => setWriteToken(event.target.value)} placeholder="Fine-grained GitHub token with Contents: write" autoComplete="off"/><p>Use a second token limited to this repository. Contents: write can edit repository files. It is used only to save this config and cleared after a successful save or when you disconnect. Keep the viewer’s read-only token unchanged.</p></div>
       <footer className="property-modal-actions"><button className="button ghost" onClick={downloadPropertyConfig}>Download YAML</button><span className="action-spacer"/><button className="button" onClick={closePropertySettings}>Cancel</button><button className="button primary" onClick={persistPropertySettings} disabled={busy || !writeToken || enabledObjectCount === 0}>{busy ? <LoaderCircle className="spin" size={15}/> : null} Save to repository</button></footer>
     </section></div>}
     <footer className="site-footer"><span>HubShot <span className="divider-dot"/> Private by design</span><a href="https://github.com/raihanfirdausx/hubshot" target="_blank" rel="noreferrer">Documentation <span>↗</span></a></footer>
