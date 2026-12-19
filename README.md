@@ -1,5 +1,9 @@
 # HubShot
 
+## Client self-hosted setup
+
+Use the [First-time setup guide](viewer/public/setup.html) to create a client-owned engine repository, publish the initial snapshot, deploy the Viewer to Cloudflare Pages, and connect it securely. The guide documents the current manual provisioning steps and product boundaries; it does not claim one-click provisioning.
+
 Private-by-design CRM history viewer for HubSpot snapshots stored in a private GitHub repository.
 
 ## Deploy the viewer
