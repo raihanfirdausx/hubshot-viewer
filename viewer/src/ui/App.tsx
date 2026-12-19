@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownUp, ArrowLeftRight, Check, ChevronDown, CircleHelp, Clock3, Database, Download, Eye, EyeOff, FileKey2, KeyRound, LoaderCircle, LockKeyhole, LogOut, Search, ShieldCheck, Table2, X } from 'lucide-react';
+import { ArrowDownUp, ArrowLeftRight, ChevronDown, CircleHelp, Clock3, Database, Download, Eye, EyeOff, FileKey2, LoaderCircle, LockKeyhole, LogOut, Search, ShieldCheck, Table2, X } from 'lucide-react';
 import { flexRender, getCoreRowModel, getFilteredRowModel, getSortedRowModel, useReactTable, type ColumnDef, type SortingState, type VisibilityState } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { stringify } from 'yaml';
 import { downloadAsset, downloadJson, loadManifest, loadRepoConfig, saveRepoConfig, type Manifest } from '../lib/github';
 import { reconstruct, type DataRow } from '../lib/database';
-import { LICENSE_CONFIGURED, verifyLicense } from '../lib/license';
 
 const OBJECT_LABELS: Record<string, string> = { contacts: 'Contacts', companies: 'Companies', deals: 'Deals' };
 const PROPERTY_OBJECTS = ['contacts', 'companies', 'deals'] as const;
@@ -15,7 +14,6 @@ type HubShotConfig = { format_version: number; history_months?: number; portal_i
 type PropertyOption = { name: string; label?: string; type?: string; field_type?: string; options?: { value: string; label: string }[] };
 type PropertyCatalog = Record<string, PropertyOption[]>;
 type LookupCatalogFile = { properties?: PropertyCatalog };
-const recentDate = (day: string) => Date.now() - new Date(`${day}T23:59:59Z`).getTime() <= 14 * 86400000;
 
 async function latestPropertyCatalog(repository: string, readToken: string, data: Manifest): Promise<PropertyCatalog> {
   const latest = [...data.lookups].sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -47,10 +45,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [query, setQuery] = useState('');
-  const [licensed, setLicensed] = useState(false);
   const [valueLabels, setValueLabels] = useState<Record<string, Record<string, string>>>({});
-  const [licenseText, setLicenseText] = useState('');
-  const [showLicense, setShowLicense] = useState(false);
   const [sorting, setSorting] = useState<SortingState>([]);
   const [visibility, setVisibility] = useState<VisibilityState>({});
 
@@ -142,7 +137,7 @@ export default function App() {
     const refs = [checkpoint, ...spec.deltas.filter(item => item.date > checkpoint.date && item.date <= date).sort((a, b) => a.date.localeCompare(b.date))];
     const fileData: { name: string; buffer: ArrayBuffer }[] = [];
     for (const ref of refs) for (const asset of ref.assets) fileData.push({ name: asset, buffer: await downloadAsset(repo, token, ref.release_tag, asset) });
-    return reconstruct(fileData, licensed ? undefined : 100);
+    return reconstruct(fileData);
   }
 
   async function loadValueLabels(date: string) {
@@ -167,7 +162,6 @@ export default function App() {
 
   async function openSnapshot(date = selectedDate) {
     if (!date || !manifest || !objectManifest) return;
-    if (!licensed && !recentDate(date)) { setMessage('Limited mode includes the last 14 days only. Add a license key for full history.'); return; }
     setBusy(true); setMessage('Loading the nearest checkpoint and daily changes…');
     try {
       const data = await fetchRows(date);
@@ -179,7 +173,6 @@ export default function App() {
 
   async function compare() {
     if (!selectedDate || !compareDate) return;
-    if (!licensed && (!recentDate(selectedDate) || !recentDate(compareDate))) { setMessage('Limited mode compares only dates from the last 14 days.'); return; }
     setBusy(true); setMessage('Loading both dates for comparison…');
     try {
       const before = await fetchRows(compareDate); const after = await fetchRows(selectedDate);
@@ -187,13 +180,6 @@ export default function App() {
       setPreviousRows(before); setRows(after); setMessage(`Comparing ${compareDate} with ${selectedDate}.`);
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Could not compare dates.'); }
     finally { setBusy(false); }
-  }
-
-  async function unlock() {
-    if (!LICENSE_CONFIGURED) { setMessage('License verification is not enabled in this viewer build yet.'); return; }
-    const valid = await verifyLicense(licenseText);
-    setLicensed(valid);
-    setMessage(valid ? 'License verified. Full history and CSV export are enabled.' : 'This license could not be verified by this build.');
   }
 
   const displayRows = useMemo(() => {
@@ -246,7 +232,7 @@ export default function App() {
   }, [propertySettingsOpen]);
 
   async function exportCsv() {
-    if (!licensed || !rows.length) return;
+    if (!rows.length) return;
     const values = displayRows; const headers = [...new Set(values.flatMap(row => Object.keys(row)))];
     const csv = [headers, ...values.map(row => headers.map(key => row[key] ?? ''))].map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -257,10 +243,10 @@ export default function App() {
     <header className="topbar"><a className="brand" href="#"><span className="brand-mark"><Database size={18}/></span><span>HubShot</span><span className="brand-tag">HISTORY</span></a><div className="header-right"><span className="privacy"><LockKeyhole size={14}/> Private by design</span>{manifest ? <button className="button ghost" onClick={disconnect}><LogOut size={15}/> Disconnect</button> : <span className="help"><CircleHelp size={17}/></span>}</div></header>
     <main>
       {!manifest ? <section className="connect-layout"><div className="intro"><span className="eyebrow"><span className="live-dot"/> YOUR CRM, OVER TIME</span><h1>Know what changed.<br/><span>See what it looked like.</span></h1><p>Explore your HubSpot history by date. Your records stay in your private GitHub repository and are opened directly in this browser.</p><div className="security-points"><span><ShieldCheck size={17}/> Read-only access</span><span><EyeOff size={17}/> No HubShot data storage</span><span><Clock3 size={17}/> 13 months of history</span></div></div><section className="connect-card"><div className="card-icon"><KeyRound size={20}/></div><h2>Connect your repository</h2><p>Use a fine-grained token limited to this repository with <b>Contents: read-only</b>.</p><label>GitHub repository</label><div className="input-wrap"><Database size={16}/><input value={repo} onChange={event => setRepo(event.target.value)} placeholder="owner/private-repo" autoComplete="off" /></div><label>Fine-grained access token</label><div className="input-wrap"><FileKey2 size={16}/><input type={showToken ? 'text' : 'password'} value={token} onChange={event => setToken(event.target.value)} placeholder="github_pat_…" autoComplete="off"/><button className="icon-button" type="button" aria-label="Toggle token visibility" onClick={() => setShowToken(!showToken)}>{showToken ? <EyeOff size={16}/> : <Eye size={16}/>}</button></div><button className="button primary full" onClick={connect} disabled={busy || !repo || !token}>{busy ? <LoaderCircle className="spin" size={16}/> : <LockKeyhole size={16}/>} Connect securely</button><div className="card-foot"><LockKeyhole size={13}/> Token remains in this tab’s memory</div>{message && <div className="message" role="status">{message}</div>}</section><div className="connect-note"><span className="note-icon"><ShieldCheck size={18}/></span><span><b>Your data stays yours.</b> HubShot has no server that receives CRM data. The viewer reads from GitHub directly, and your token is cleared when you disconnect or close this tab.</span></div></section> : <>
-        <div className="workspace-head"><div><div className="eyebrow"><span className="live-dot"/> PRIVATE REPOSITORY</div><h1>Snapshot explorer</h1><p className="repo-line"><LockKeyhole size={14}/>{repo}<span className="divider-dot"/>Portal {manifest.portal_id}</p></div><div className="license-control"><div className={`license-badge ${licensed ? 'licensed' : ''}`}>{licensed ? <Check size={14}/> : <KeyRound size={14}/>} {licensed ? 'Licensed' : 'Limited mode'}</div><button className="button small" onClick={() => setShowLicense(true)}>{licensed ? 'License details' : 'Enter license key'}</button></div></div>
+        <div className="workspace-head"><div><div className="eyebrow"><span className="live-dot"/> PRIVATE REPOSITORY</div><h1>Snapshot explorer</h1><p className="repo-line"><LockKeyhole size={14}/>{repo}<span className="divider-dot"/>Portal {manifest.portal_id}</p></div></div>
         <div className="stats-row"><div className="stat-card"><span>HISTORY WINDOW</span><strong>13 months</strong><small>Automatic retention</small></div><div className="stat-card"><span>LAST SNAPSHOT</span><strong>{successfulDates[0] ?? '—'}</strong><small>Latest successful run</small></div><div className="stat-card"><span>AVAILABLE DATES</span><strong>{successfulDates.length}</strong><small>{missedDates ? `${missedDates} missing daily snapshots` : 'Successful snapshots'}</small></div><div className="stat-card status"><span>COLLECTOR STATUS</span><strong><i className="status-dot" style={{ background: latestRun?.status === 'success' ? '#28b394' : '#e5a33b' }}/>{latestRun?.status ?? 'Unknown'}</strong><small>Last attempt {latestRun?.date ?? '—'}</small></div></div>
-        <section className="data-card"><div className="property-config-bar"><span>Adjust tracked fields whenever your needs change. New properties start collecting from a new checkpoint.</span><button ref={propertyTriggerRef} className="button outline" onClick={openPropertySettings}>Manage properties</button></div><div className="toolbar"><div className="selectors"><label className="select-field"><span>OBJECT</span><div className="select-wrap"><Table2 size={15}/><select value={objectType} onChange={event => { setObjectType(event.target.value); setRows([]); setPreviousRows([]); }}><option value="deals">Deals</option><option value="contacts">Contacts</option><option value="companies">Companies</option></select><ChevronDown size={14}/></div></label><label className="select-field"><span>AS OF DATE</span><div className="select-wrap"><Clock3 size={15}/><select value={selectedDate} onChange={event => setSelectedDate(event.target.value)}><option value="">Choose a snapshot</option>{successfulDates.map(day => <option key={day} value={day} disabled={!licensed && !recentDate(day)}>{day}{!licensed && !recentDate(day) ? ' · license required' : ''}</option>)}</select><ChevronDown size={14}/></div></label><button className="button primary load-button" disabled={busy || !selectedDate || !manifest.objects[objectType]} onClick={() => openSnapshot()}>{busy ? <LoaderCircle className="spin" size={15}/> : <ArrowDownUp size={15}/>} Load snapshot</button></div><div className="compare-bar"><span className="compare-title"><ArrowLeftRight size={15}/> Compare</span><select value={compareDate} onChange={event => setCompareDate(event.target.value)}><option value="">Choose another date</option>{successfulDates.filter(day => day !== selectedDate).map(day => <option key={day} value={day} disabled={!licensed && !recentDate(day)}>{day}</option>)}</select><button className="button outline" onClick={compare} disabled={busy || !selectedDate || !compareDate}>Compare dates</button></div></div>
-        <div className="table-tools"><div className="table-count"><b>{table.getFilteredRowModel().rows.length.toLocaleString()}</b> records{previousRows.length > 0 && <span className="change-count"> · {displayRows.length} changes</span>}</div><div className="tool-actions"><div className="search-box"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search records…"/></div><details className="column-picker"><summary><ChevronDown size={14}/> Columns</summary><div className="column-menu">{table.getAllLeafColumns().map(column => <label key={column.id}><input type="checkbox" checked={column.getIsVisible()} onChange={column.getToggleVisibilityHandler()}/>{column.id.replaceAll('_', ' ')}</label>)}</div></details><button className="button export" onClick={exportCsv} disabled={!licensed || !rows.length} title={licensed ? 'Export CSV' : 'License required'}><Download size={15}/> Export CSV {!licensed && <LockKeyhole size={12}/>}</button></div></div>
+        <section className="data-card"><div className="property-config-bar"><span>Adjust tracked fields whenever your needs change. New properties start collecting from a new checkpoint.</span><button ref={propertyTriggerRef} className="button outline" onClick={openPropertySettings}>Manage properties</button></div><div className="toolbar"><div className="selectors"><label className="select-field"><span>OBJECT</span><div className="select-wrap"><Table2 size={15}/><select value={objectType} onChange={event => { setObjectType(event.target.value); setRows([]); setPreviousRows([]); }}><option value="deals">Deals</option><option value="contacts">Contacts</option><option value="companies">Companies</option></select><ChevronDown size={14}/></div></label><label className="select-field"><span>AS OF DATE</span><div className="select-wrap"><Clock3 size={15}/><select value={selectedDate} onChange={event => setSelectedDate(event.target.value)}><option value="">Choose a snapshot</option>{successfulDates.map(day => <option key={day} value={day} </option>)}</select><ChevronDown size={14}/></div></label><button className="button primary load-button" disabled={busy || !selectedDate || !manifest.objects[objectType]} onClick={() => openSnapshot()}>{busy ? <LoaderCircle className="spin" size={15}/> : <ArrowDownUp size={15}/>} Load snapshot</button></div><div className="compare-bar"><span className="compare-title"><ArrowLeftRight size={15}/> Compare</span><select value={compareDate} onChange={event => setCompareDate(event.target.value)}><option value="">Choose another date</option>{successfulDates.filter(day => day !== selectedDate).map(day => <option key={day} value={day} </option>)}</select><button className="button outline" onClick={compare} disabled={busy || !selectedDate || !compareDate}>Compare dates</button></div></div>
+        <div className="table-tools"><div className="table-count"><b>{table.getFilteredRowModel().rows.length.toLocaleString()}</b> records{previousRows.length > 0 && <span className="change-count"> · {displayRows.length} changes</span>}</div><div className="tool-actions"><div className="search-box"><Search size={15}/><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search records…"/></div><details className="column-picker"><summary><ChevronDown size={14}/> Columns</summary><div className="column-menu">{table.getAllLeafColumns().map(column => <label key={column.id}><input type="checkbox" checked={column.getIsVisible()} onChange={column.getToggleVisibilityHandler()}/>{column.id.replaceAll('_', ' ')}</label>)}</div></details><button className="button export" onClick={exportCsv} disabled={!rows.length} title="Export CSV"><Download size={15}/> Export CSV}</button></div></div>
         <div id="table-scroll" className="table-scroll"><table className="data-table"><thead><tr>{table.getHeaderGroups().map(group => group.headers.map(header => <th key={header.id} onClick={header.column.getToggleSortingHandler()}>{flexRender(header.column.columnDef.header, header.getContext())}<span className="sort-mark">{header.column.getIsSorted() === 'asc' ? '↑' : header.column.getIsSorted() === 'desc' ? '↓' : ''}</span></th>))}</tr></thead><tbody style={{ height: `${virtualizer.getTotalSize()}px`, position: 'relative' }}>{virtualizer.getVirtualItems().map(virtualRow => { const row = table.getRowModel().rows[virtualRow.index]; return <tr key={row.id} data-index={virtualRow.index} ref={virtualizer.measureElement} style={{ position: 'absolute', transform: `translateY(${virtualRow.start}px)`, display: 'flex', width: '100%' }} className={row.original._change === 'Added' ? 'row-added' : row.original._change === 'Removed' ? 'row-removed' : ''}>{row.getVisibleCells().map(cell => <td key={cell.id} style={{ width: `${100 / row.getVisibleCells().length}%` }}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>)}</tr>; })}</tbody></table>{!rows.length && <div className="empty-state"><div className="empty-icon"><Table2 size={23}/></div><b>Choose a date to explore</b><span>Pick an object and a snapshot date to load your data.</span></div>}</div><div className="table-footer"><span><i className="mini-shield"/> Data loaded directly from your private GitHub repository</span><span>Format v{manifest.format_version} <span className="divider-dot"/> Updated {new Date(manifest.generated_at).toLocaleString()}</span></div></section>
         {unavailableProperties.length > 0 && <div className="toast" role="status">These properties were added later and are unavailable for {selectedDate}: {unavailableProperties.join(', ')}.</div>}
         {message && <div className="toast" role="status">{message}<button onClick={() => setMessage('')} aria-label="Dismiss"><X size={15}/></button></div>}
@@ -284,7 +270,6 @@ export default function App() {
       <div className="property-access"><label htmlFor="settings-write-token">Optional: save directly to GitHub</label><input id="settings-write-token" type="password" value={writeToken} onChange={event => setWriteToken(event.target.value)} placeholder="Fine-grained GitHub token with Contents: write" autoComplete="off"/><p>Use a second token limited to this repository. Contents: write can edit repository files. It is used only to save this config and cleared after a successful save or when you disconnect. Keep the viewer’s read-only token unchanged.</p></div>
       <footer className="property-modal-actions"><button className="button ghost" onClick={downloadPropertyConfig}>Download YAML</button><span className="action-spacer"/><button className="button" onClick={closePropertySettings}>Cancel</button><button className="button primary" onClick={persistPropertySettings} disabled={busy || !writeToken || enabledObjectCount === 0}>{busy ? <LoaderCircle className="spin" size={15}/> : null} Save to repository</button></footer>
     </section></div>}
-    {showLicense && <div className="modal-backdrop" onClick={() => setShowLicense(false)}><div className="license-modal" onClick={event => event.stopPropagation()}><button className="icon-button modal-close" onClick={() => setShowLicense(false)} aria-label="Close"><X size={18}/></button><div className="card-icon"><KeyRound size={20}/></div><h2>Unlock full history</h2><p>{LICENSE_CONFIGURED ? 'Your license is verified in this browser. No server call is made.' : 'Offline verification is implemented, but this build has no production signing key configured yet.'}</p><textarea value={licenseText} onChange={event => setLicenseText(event.target.value)} placeholder="Paste your signed HubShot license key" rows={5} disabled={!LICENSE_CONFIGURED}/><button className="button primary full" onClick={unlock} disabled={!LICENSE_CONFIGURED}><ShieldCheck size={16}/> {LICENSE_CONFIGURED ? 'Verify license' : 'Licensing not configured'}</button></div></div>}
     <footer className="site-footer"><span>HubShot <span className="divider-dot"/> Private by design</span><a href="https://github.com/raihanfirdausx/hubshot" target="_blank" rel="noreferrer">Documentation <span>↗</span></a></footer>
   </div>;
 }
