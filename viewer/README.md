@@ -10,11 +10,3 @@ Install a current Node.js LTS release, then run `npm install` and `npm run dev`.
 
 Create a Pages project from this repository with root directory `viewer`, build command `npm run build`, and output directory `dist`. `public/_headers` applies the content security policy and browser security headers. After publishing the updated collector Action, run the HubShot workflow once to create or refresh the `hubshot-data` branch before connecting the viewer.
 
-## Licensing
-
-The offline Ed25519 verifier lives in `src/lib/license.ts`. Until a product signing key is configured and included in a release build, the viewer remains in limited mode. See `docs/LICENSING.md` for key creation and signing. Never put the private signing key in this repository, a workflow, the viewer bundle, or a chat.
-
-The public key below is intentionally a placeholder until the product owner creates the production key:
-
-`REPLACE_WITH_ED25519_PUBLIC_KEY_BASE64`
-
