@@ -120,3 +120,18 @@ export async function saveRepoConfig(repo: string, token: string, content: strin
     : `GitHub could not save the configuration (HTTP ${response.status}).`);
 }
 
+
+
+export async function triggerManualSnapshot(repository: string, token: string): Promise<void> {
+  const [owner, name] = repositoryParts(repository);
+  const workflow = 'hubshot.yml';
+  const runsUrl = `${API}/repos/${owner}/${name}/actions/workflows/${workflow}/runs?per_page=20`;
+  const runsResponse = await fetch(runsUrl, { headers: headers(token) });
+  if (!runsResponse.ok) throw new Error(runsResponse.status === 401 || runsResponse.status === 403 ? 'GitHub needs Actions: read and Actions: write permissions on the engine repository.' : `Could not check collector runs (HTTP ${runsResponse.status}).`);
+  const runs = await runsResponse.json() as { workflow_runs?: { status?: string; name?: string }[] };
+  if ((runs.workflow_runs ?? []).some(run => run.status === 'in_progress' || run.status === 'queued')) throw new Error('Snapshot refused: a collector fetch is already running or queued. Try again after it finishes.');
+  const dispatch = await fetch(`${API}/repos/${owner}/${name}/actions/workflows/${workflow}/dispatches`, {
+    method: 'POST', headers: { ...headers(token), 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main', inputs: { run_mode: 'manual' } })
+  });
+  if (!dispatch.ok) throw new Error(dispatch.status === 401 || dispatch.status === 403 ? 'GitHub denied workflow dispatch. Use a fine-grained token with Actions: write on the engine repository.' : `Could not start manual snapshot (HTTP ${dispatch.status}).`);
+}
