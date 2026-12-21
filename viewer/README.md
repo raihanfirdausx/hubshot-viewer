@@ -15,6 +15,8 @@ Create or connect a **Workers** project through Workers Builds; do not use Cloud
 - Deploy command: `npm run deploy`
 - Worker name: `hubshot-viewer` (must match `name` in `wrangler.toml`)
 
+The deploy script invokes the pinned Wrangler CLI (`4.102.0`) through `npx` at deploy time. Wrangler is intentionally not listed as an application dependency, so the pnpm lockfile remains synchronized with the app's actual build dependencies.
+
 Run both commands from the `viewer` directory. The sole Wrangler configuration is `viewer/wrangler.toml`; it publishes the Vite output in `dist/` and enables single-page-application fallback. The `public/_headers` file is copied into `dist/` by Vite and applies the content security policy and browser security headers on Workers Static Assets.
 
 After publishing the updated collector Action, run the HubShot workflow once to create or refresh the `hubshot-data` branch before connecting the viewer.
