@@ -2,26 +2,24 @@
 
 ## Client self-hosted setup
 
-Use the [First-time setup guide](viewer/public/setup.html) to create a client-owned engine repository, publish the initial snapshot, deploy the Viewer to Cloudflare Workers, and connect it securely. The guide documents the current manual provisioning steps and product boundaries; it does not claim one-click provisioning.
+Use the [First-time setup guide](viewer/public/setup.html) to create a client-owned engine repository, publish the initial snapshot, deploy the Viewer to GitHub Pages, and connect it securely. The guide documents the current manual provisioning steps and product boundaries; it does not claim one-click provisioning.
 
 Private-by-design CRM history viewer for HubSpot snapshots stored in a private GitHub repository.
 
 ## Deploy the viewer
 
-Deploy the Viewer with **Cloudflare Workers Builds** using Workers Static Assets. Do not create a Cloudflare Pages project for this deployment.
+The Viewer is built and published to **GitHub Pages** by [`.github/workflows/deploy-pages.yml`](.github/workflows/deploy-pages.yml).
 
-Configure the Worker build:
+For this repository, the project site URL is:
 
-- Repository: `raihanfirdausx/hubshot-viewer` (or your fork)
-- Production branch: `main`
-- Root directory: `viewer`
-- Worker name: `hubshot-viewer` (must match `name` in `viewer/wrangler.toml`)
-- Build command: `npm run build`
-- Deploy command: `npm run deploy`
-- Preview builds: disable initially; enable after production deployment is verified
+`https://raihanfirdausx.github.io/hubshot-viewer/`
 
-The Wrangler configuration at `viewer/wrangler.toml` is the single source of truth for the Worker and its static assets. It publishes `viewer/dist` and uses SPA fallback routing. Do not add another Wrangler config at the repository root.
+To enable deployment once, open **Settings → Pages** and set **Build and deployment → Source** to **GitHub Actions**. Every push to `main` that changes `viewer/**` will build and deploy the Viewer.
 
-The viewer reads the manifest and Parquet data from the repository's `hubshot-data` branch through GitHub's Git Blobs API. Publish the updated collector Action and run it once before connecting a repository.
+The Vite build automatically derives the project-site base path from the GitHub repository name. The setup guide is available at `setup.html` under the Pages site path.
 
-See [viewer/README.md](viewer/README.md) for local development and licensing notes. Keep data repositories private.
+GitHub Pages sites are public. Keep all CRM data, manifests, tokens, and snapshot assets in the private engine/data repository; never publish them in this Viewer repository.
+
+The viewer reads the manifest and Parquet data from each customer's private repository's `hubshot-data` branch through GitHub's Git Blobs API. Publish the updated collector Action and run it once before connecting a repository.
+
+See [viewer/README.md](viewer/README.md) for local development and deployment notes.
