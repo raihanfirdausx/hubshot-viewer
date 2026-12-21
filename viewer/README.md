@@ -6,21 +6,17 @@ Static React and TypeScript app. It reads the manifest and snapshot chunks from 
 
 Install a current Node.js LTS release, then run `npm install` and `npm run dev`. Use `npm run build` for the static production bundle in `dist/`.
 
-## Cloudflare Workers (Static Assets)
+## GitHub Pages
 
-Create or connect a **Workers** project through Workers Builds; do not use Cloudflare Pages for this deployment. Set:
+GitHub Pages publishes the Viewer through the repository workflow at `.github/workflows/deploy-pages.yml`. The workflow installs the pinned pnpm version, runs `pnpm install --frozen-lockfile`, builds the Vite app, and deploys `viewer/dist`.
 
-- Root directory: `viewer`
-- Build command: `npm run build`
-- Deploy command: `npm run deploy`
-- Worker name: `hubshot-viewer` (must match `name` in `wrangler.toml`)
+Enable it once in the repository: **Settings → Pages → Build and deployment → Source → GitHub Actions**. The current repository URL is `https://raihanfirdausx.github.io/hubshot-viewer/`.
 
-The deploy script invokes the pinned Wrangler CLI (`4.102.0`) through `npx` at deploy time. Wrangler is intentionally not listed as an application dependency, so the pnpm lockfile remains synchronized with the app's actual build dependencies.
+Vite derives the project-site base path from `GITHUB_REPOSITORY`, so forks and renamed repositories use their own Pages path. The setup guide link is relative and works under that base path.
 
-Run both commands from the `viewer` directory. The sole Wrangler configuration is `viewer/wrangler.toml`; it publishes the Vite output in `dist/` and enables single-page-application fallback. The `public/_headers` file is copied into `dist/` by Vite and applies the content security policy and browser security headers on Workers Static Assets.
+GitHub Pages serves a public website. The Viewer source is public, but CRM data remains in each customer's private engine repository and is fetched directly by the browser using the customer's fine-grained GitHub token. Never put CRM exports, manifests, tokens, or private snapshot assets in this repository.
 
-After publishing the updated collector Action, run the HubShot workflow once to create or refresh the `hubshot-data` branch before connecting the viewer.
-
+GitHub Pages does not support custom response headers. A Content Security Policy is therefore supplied through a meta tag in `index.html`; header-only protections such as `X-Frame-Options` and `frame-ancestors` cannot be configured here.
 
 
 ## Daily schedule and manual snapshots
