@@ -19,7 +19,6 @@ async function getConnection() {
   return connection;
 }
 
-function quoteIdentifier(value: string) { return '"' + value.replaceAll('"', '""') + '"'; }
 function quoteString(value: string) { return "'" + value.replaceAll("'", "''") + "'"; }
 
 workerScope.onmessage = async (event: MessageEvent<{ id: number; files: { name: string; buffer: ArrayBuffer }[]; limit?: number }>) => {
