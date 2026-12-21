@@ -3,7 +3,12 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "scripts": { "dev": "vite", "build": "tsc --noEmit -p tsconfig.json && vite build && node ../scripts/add-sri.mjs", "preview": "vite preview" },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build && node ../scripts/add-sri.mjs",
+    "preview": "vite preview",
+    "deploy": "wrangler deploy"
+  },
   "dependencies": {
     "@duckdb/duckdb-wasm": "1.32.0",
     "@tanstack/react-table": "8.21.3",
@@ -18,7 +23,7 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.2.0",
     "typescript": "5.9.3",
-    "vite": "7.3.1"
+    "vite": "7.3.1",
+    "wrangler": "4.102.0"
   }
 }
-
