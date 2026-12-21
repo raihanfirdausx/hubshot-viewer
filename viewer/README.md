@@ -6,9 +6,18 @@ Static React and TypeScript app. It reads the manifest and snapshot chunks from 
 
 Install a current Node.js LTS release, then run `npm install` and `npm run dev`. Use `npm run build` for the static production bundle in `dist/`.
 
-## Cloudflare Pages
+## Cloudflare Workers (Static Assets)
 
-Create a Pages project from this repository with root directory `viewer`, build command `npm run build`, and output directory `dist`. `public/_headers` applies the content security policy and browser security headers. After publishing the updated collector Action, run the HubShot workflow once to create or refresh the `hubshot-data` branch before connecting the viewer.
+Create or connect a **Workers** project through Workers Builds; do not use Cloudflare Pages for this deployment. Set:
+
+- Root directory: `viewer`
+- Build command: `npm run build`
+- Deploy command: `npm run deploy`
+- Worker name: `hubshot-viewer` (must match `name` in `wrangler.toml`)
+
+Run both commands from the `viewer` directory. The sole Wrangler configuration is `viewer/wrangler.toml`; it publishes the Vite output in `dist/` and enables single-page-application fallback. The `public/_headers` file is copied into `dist/` by Vite and applies the content security policy and browser security headers on Workers Static Assets.
+
+After publishing the updated collector Action, run the HubShot workflow once to create or refresh the `hubshot-data` branch before connecting the viewer.
 
 
 
