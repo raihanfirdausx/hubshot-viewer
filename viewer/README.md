@@ -4,7 +4,7 @@ Static React and TypeScript app. It reads the manifest and snapshot chunks from 
 
 ## Local development
 
-Install a current Node.js LTS release, then run `npm install` and `npm run dev`. Use `npm run build` for the static production bundle in `dist/`.
+Install Node.js 22 and pnpm 9.10.0, then run `pnpm install --frozen-lockfile` and `pnpm run dev`. Use `pnpm run build` for the static production bundle in `dist/`.
 
 ## GitHub Pages
 
