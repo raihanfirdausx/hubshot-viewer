@@ -6,8 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
-    "preview": "vite preview",
-    "deploy": "npx --yes wrangler@4.102.0 deploy"
+    "preview": "vite preview"
   },
   "dependencies": {
     "@duckdb/duckdb-wasm": "1.32.0",
