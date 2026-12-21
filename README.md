@@ -8,10 +8,19 @@ Private-by-design CRM history viewer for HubSpot snapshots stored in a private G
 
 ## Deploy the viewer
 
-Configure Cloudflare Pages to build from the `viewer` directory:
+Deploy the Viewer with **Cloudflare Workers Builds** using Workers Static Assets. Do not create a Cloudflare Pages project for this deployment.
 
+Configure the Worker build:
+
+- Repository: `raihanfirdausx/hubshot-viewer` (or your fork)
+- Production branch: `main`
+- Root directory: `viewer`
+- Worker name: `hubshot-viewer` (must match `name` in `viewer/wrangler.toml`)
 - Build command: `npm run build`
-- Output directory: `dist`
+- Deploy command: `npm run deploy`
+- Preview builds: disable initially; enable after production deployment is verified
+
+The Wrangler configuration at `viewer/wrangler.toml` is the single source of truth for the Worker and its static assets. It publishes `viewer/dist` and uses SPA fallback routing. Do not add another Wrangler config at the repository root.
 
 The viewer reads the manifest and Parquet data from the repository's `hubshot-data` branch through GitHub's Git Blobs API. Publish the updated collector Action and run it once before connecting a repository.
 
