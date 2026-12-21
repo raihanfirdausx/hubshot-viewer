@@ -247,7 +247,7 @@ export default function App() {
   async function exportCsv() {
     if (!rows.length) return;
     const values = displayRows; const headers = [...new Set(values.flatMap(row => Object.keys(row)))];
-    const csv = [headers, ...values.map(row => headers.map(key => row[key] ?? ''))].map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\r\n');
+    const csv = [headers, ...values.map(row => { const record = row as unknown as Record<string, unknown>; return headers.map(key => record[key] ?? ''); })].map(row => row.map(value => `"${String(value).replaceAll('"', '""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const anchor = document.createElement('a'); anchor.href = url; anchor.download = `hubshot-${objectType}-${selectedDate}${previousRows.length ? '-compare' : ''}.csv`; anchor.click(); URL.revokeObjectURL(url);
   }
